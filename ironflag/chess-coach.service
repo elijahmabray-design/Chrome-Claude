@@ -1,0 +1,21 @@
+# systemd unit for Iron Flag. Install:
+#   sudo cp chess-coach.service /etc/systemd/system/
+#   sudo mkdir -p /etc/chess-coach && sudo nano /etc/chess-coach/env   # ANTHROPIC_API_KEY=... and COACH_TOKEN=...
+#   sudo chmod 600 /etc/chess-coach/env
+#   sudo systemctl daemon-reload && sudo systemctl enable --now chess-coach
+[Unit]
+Description=Chess Coach server (Claude proxy for the phone app)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/chess-coach/env
+ExecStart=/usr/bin/env node /opt/chess-coach/coach-server.mjs
+Restart=on-failure
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
