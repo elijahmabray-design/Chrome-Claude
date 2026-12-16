@@ -33,13 +33,15 @@ export async function askOllama(url, model, system, messages, { onText, signal }
   let buf = '';
   let raw = '';
   const visible = () => raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trimStart();
-  const r = await httpRequest(base(url) + '/api/chat', {
+  const request = (think) => httpRequest(base(url) + '/api/chat', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       model,
       stream: true,
-      think: false, // reasoning models: answer directly (faster on a home machine)
+      // Reasoning goes in message.thinking, which is not shown. With think:false, qwen3:4b
+      // writes its reasoning into the answer instead.
+      think,
       keep_alive: '30m',
       options: { num_ctx: 8192, temperature: 0.4 },
       messages: [{ role: 'system', content: system }, ...messages],
@@ -63,6 +65,12 @@ export async function askOllama(url, model, system, messages, { onText, signal }
       }
     },
   });
+  let r = await request(true);
+  // Models without reasoning reject think:true.
+  if (r.status === 400 && /does not support thinking/i.test(r.body)) {
+    buf = '';
+    r = await request(false);
+  }
   if (r.status !== 200) throw new Error(errorText(r.status, r.body, model));
   const text = visible().trim();
   if (!text) throw new Error('Iron Flag AI sent an empty answer. Try again, or try a different model in Settings.');
