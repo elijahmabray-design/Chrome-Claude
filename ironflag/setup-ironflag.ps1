@@ -60,8 +60,14 @@ try {
   # --- 4. Firewall: home network only ---
   Step "4/5 Opening port $Port on the firewall (private/home networks only)"
   Get-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-  New-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any -RemoteAddress 'LocalSubnet', '100.64.0.0/10' | Out-Null
-  Done "firewall rule added: only your home network and Tailscale (100.64.x.x) can connect"
+  $net = Read-Host "   Allow connections from the INTERNET too (you forwarded port $Port on your router)? (y/n, n = home network + Tailscale only)"
+  if ($net -match '^y') {
+    New-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any | Out-Null
+    Done "firewall rule added: reachable from anywhere (the router must forward TCP $Port to this PC)"
+  } else {
+    New-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any -RemoteAddress 'LocalSubnet', '100.64.0.0/10' | Out-Null
+    Done "firewall rule added: only your home network and Tailscale (100.64.x.x) can connect"
+  }
   $public = Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public'
   foreach ($p in $public) {
     Write-Host "   Your network '$($p.Name)' is set to Public, so the phone will be blocked." -ForegroundColor Yellow
