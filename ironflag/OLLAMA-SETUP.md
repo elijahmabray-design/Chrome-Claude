@@ -4,6 +4,17 @@ This runs a free, open AI model on Iron Flag with **Ollama**, so the Chess Coach
 
 Your phone has to be able to reach Iron Flag, so plan on **home Wi-Fi** (see "Away from home" below). Everything else in the app, including the built-in coach, works anywhere without this.
 
+## Quick way (Windows, one click)
+
+Copy `setup-ironflag.ps1` to Iron Flag, right-click it and choose **Run with PowerShell**, then click Yes when Windows asks for admin. The script:
+- installs Ollama
+- downloads `qwen3:4b`
+- serves it on port **19144** to your home network only
+- tests it
+- prints the address to type into the app, e.g. `192.168.1.50:19144`
+
+The steps below are the manual way to do the same thing.
+
 ## 1. Install Ollama
 
 - **Windows:** download the installer from https://ollama.com/download and run it.
