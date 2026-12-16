@@ -5,6 +5,7 @@ import { Board } from '../board.js';
 import { settings, load, save } from '../store.js';
 import { loadOpenings, search, linesInFamily, POPULAR } from '../openings.js';
 import { state as home, currentRating } from './home.js';
+import { openingLesson, nextMoveNote } from '../localcoach.js';
 
 export function createOpenings() {
   const root = h('div', { class: 'view openings' });
@@ -82,6 +83,10 @@ export function createOpenings() {
     nav.views.coach.send(
       `I play the ${r.family} as ${r.color} and score ${r.w}W ${r.d}D ${r.l}L with it. Teach me this opening properly: the key ideas and plans, the main line I should know, the most common traps for both sides, and what I should study next based on the lines I actually get.`,
       { Student: settings.username, Rating: currentRating(), 'Lines I reached (book)': lines.join(' | '), 'Recent results': games.join(' | ') },
+      () => {
+        const main = [...r.lines.values()].sort((a, b) => a.moves.length - b.moves.length)[0];
+        return openingLesson(main, r.color, r);
+      },
     );
   }
 
@@ -145,7 +150,7 @@ export function createOpenings() {
       h('div', { class: 'row wrap' },
         h('button', { class: 'primary', onclick: () => startDrill(o, 'white') }, '🎯 Drill as White'),
         h('button', { class: 'primary', onclick: () => startDrill(o, 'black') }, '🎯 Drill as Black'),
-        h('button', { onclick: () => nav.views.coach.send(`Teach me the ${o.name} (${o.pgn}). Explain the ideas behind each move, the typical plans for both sides afterwards, and the common traps.`, { Rating: currentRating() }) }, '🎓 Ask coach'),
+        h('button', { onclick: () => nav.views.coach.send(`Teach me the ${o.name} (${o.pgn}). Explain the ideas behind each move, the typical plans for both sides afterwards, and the common traps.`, { Rating: currentRating() }, () => openingLesson(o, null)) }, '🎓 Ask coach'),
         h('button', { onclick: () => nav.views.play.start({ moves: o.moves, color: 'white' }) }, '♟ Play it out'),
       ),
     );
@@ -245,7 +250,7 @@ export function createOpenings() {
           const ex = new Chess(c.fen()).move(o.moves[drill.ply]);
           if (ex) b.setArrows([{ from: ex.from, to: ex.to, color: '#d4a017' }]);
         } }, '💡 Hint'),
-        h('button', { onclick: () => nav.views.coach.send(`I'm drilling the ${o.name} (${o.pgn}) as ${color}. We're at move ${Math.ceil((drill.ply + 1) / 2)}. Why is the next book move played here, and what's the idea?`, { FEN: c.fen(), Rating: currentRating() }) }, '🎓 Why this move?'),
+        h('button', { onclick: () => nav.views.coach.send(`I'm drilling the ${o.name} (${o.pgn}) as ${color}. We're at move ${Math.ceil((drill.ply + 1) / 2)}. Why is the next book move played here, and what's the idea?`, { FEN: c.fen(), Rating: currentRating() }, () => nextMoveNote(o, drill.ply)) }, '🎓 Why this move?'),
       ),
       again,
     );

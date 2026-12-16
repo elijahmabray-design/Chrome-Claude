@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.window.OnBackInvokedDispatcher;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -22,11 +23,18 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Hosts the Chess Coach web app (assets/www) in a WebView.
@@ -67,6 +75,7 @@ public class MainActivity extends Activity {
                 .build();
 
         webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new NativeHttp(), "NativeHttp");
         webView.setWebViewClient(new WebViewClientCompat() {
             @Override
             public WebResourceResponse shouldInterceptRequest(@NonNull WebView view, @NonNull WebResourceRequest req) {
@@ -114,6 +123,78 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript("window.appBack ? window.appBack() : false", value -> {
             if (!"true".equals(value)) finish();
         });
+    }
+
+    // ---- NativeHttp: lets the web app talk to Iron Flag (Ollama) on the local network -------------
+    // WebView pages can't reliably reach plain-http LAN addresses (CORS, mixed content, local
+    // network rules), so the request runs here and the response streams back in chunks.
+    private final ExecutorService httpPool = Executors.newCachedThreadPool();
+    private final Map<String, HttpURLConnection> activeHttp = new ConcurrentHashMap<>();
+    private final java.util.Set<String> cancelledHttp = ConcurrentHashMap.newKeySet();
+
+    private class NativeHttp {
+        @JavascriptInterface
+        public void request(String id, String method, String url, String headersJson, String body) {
+            httpPool.execute(() -> runHttp(id, method, url, headersJson, body));
+        }
+
+        @JavascriptInterface
+        public void cancel(String id) {
+            cancelledHttp.add(id);
+            HttpURLConnection c = activeHttp.remove(id);
+            if (c != null) httpPool.execute(c::disconnect);
+        }
+    }
+
+    private void runHttp(String id, String method, String url, String headersJson, String body) {
+        HttpURLConnection c = null;
+        try {
+            Uri u = Uri.parse(url);
+            String scheme = u.getScheme();
+            if (!"http".equals(scheme) && !"https".equals(scheme)) throw new IOException("Only http(s) URLs are allowed");
+            c = (HttpURLConnection) new URL(url).openConnection();
+            activeHttp.put(id, c);
+            c.setRequestMethod(method == null ? "GET" : method);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(300000); // a home PC can take a while to load a model
+            if (headersJson != null && !headersJson.isEmpty()) {
+                JSONObject h = new JSONObject(headersJson);
+                for (Iterator<String> it = h.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    c.setRequestProperty(k, h.getString(k));
+                }
+            }
+            if (body != null) {
+                c.setDoOutput(true);
+                byte[] b = body.getBytes(StandardCharsets.UTF_8);
+                c.setFixedLengthStreamingMode(b.length);
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(b);
+                }
+            }
+            int code = c.getResponseCode();
+            emit(id, "status", String.valueOf(code));
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in != null) {
+                try (Reader r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                    char[] buf = new char[4096];
+                    int n;
+                    while ((n = r.read(buf)) > 0) emit(id, "chunk", new String(buf, 0, n));
+                }
+            }
+            emit(id, "end", "");
+        } catch (Exception e) {
+            if (!cancelledHttp.remove(id)) emit(id, "error", String.valueOf(e.getMessage()));
+        } finally {
+            activeHttp.remove(id);
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private void emit(String id, String type, String data) {
+        String js = "window.__nativeHttp&&window.__nativeHttp(" + JSONObject.quote(id) + "," + JSONObject.quote(type) + ","
+                + JSONObject.quote(data) + ")";
+        webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
     private WebResourceResponse proxyChessCom(Uri u) {

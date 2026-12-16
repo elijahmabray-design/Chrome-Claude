@@ -7,6 +7,7 @@ import { settings, load, save } from '../store.js';
 import { identify, loadOpenings } from '../openings.js';
 import { contextBlock } from '../coach.js';
 import { currentRating } from './home.js';
+import { explainMove as localExplain, reviewSummary } from '../localcoach.js';
 
 const BADGE = { best: '★', good: '', inaccuracy: '?!', mistake: '?', blunder: '??', book: '📖' };
 
@@ -301,7 +302,8 @@ export function createReview() {
       'Eval after move played': after ? formatEval(after) : undefined,
       'Engine reply line after move played': after?.pv ? pvToSan(game.fens[ply], after.pv.slice(0, 8)) : undefined,
     };
-    nav.views.coach.send(`Explain move ${ctx['Move played']}. What was the idea, ${cl && cl.cls !== 'best' && cl.cls !== 'good' && cl.cls !== 'book' ? 'why is it a ' + cl.cls + ' and what should I have seen' : 'and why it works'}? Give me a rule of thumb to remember.`, ctx);
+    nav.views.coach.send(`Explain move ${ctx['Move played']}. What was the idea, ${cl && cl.cls !== 'best' && cl.cls !== 'good' && cl.cls !== 'book' ? 'why is it a ' + cl.cls + ' and what should I have seen' : 'and why it works'}? Give me a rule of thumb to remember.`, ctx,
+      () => localMove(i).md);
   }
 
   function reviewGame() {
@@ -314,7 +316,32 @@ export function createReview() {
       'Error counts': `White ${W.inaccuracy}/${W.mistake}/${W.blunder}, Black ${B.inaccuracy}/${B.mistake}/${B.blunder} (inaccuracies/mistakes/blunders)`,
       'Annotated game (engine evals)': annotatedPgn(),
     };
-    nav.views.coach.send('Review this game with me like a coach: the opening, the 2–3 turning points, what I did well, and the main lesson to take from it.', ctx);
+    nav.views.coach.send('Review this game with me like a coach: the opening, the 2–3 turning points, what I did well, and the main lesson to take from it.', ctx, () => {
+      const id = identify(game.sans);
+      const moments = keyMoments().map((i) => {
+        const r = localMove(i);
+        return {
+          num: `${Math.floor(i / 2) + 1}${game.fens[i].split(' ')[1] === 'w' ? '.' : '...'}`,
+          san: game.sans[i], cls: classes[i].cls, short: r.short, motif: r.motif,
+          color: game.fens[i].split(' ')[1], phase: phaseOf(i),
+        };
+      });
+      return reviewSummary({ headers: game.headers, myColor: game.myColor, opening: id?.opening, bookPlies: id ? id.plies : 0, sans: game.sans, keyMoments: moments, stats: { W, B } });
+    });
+  }
+
+  /** Built-in explanation of move i (0-based ply index). */
+  function localMove(i) {
+    const m = game.moves[i];
+    return localExplain({ fenBefore: game.fens[i], uci: m.from + m.to + (m.promotion || ''), before: analysis[i], after: analysis[i + 1], cls: classes[i]?.cls, me: game.myColor ? game.myColor[0] : null });
+  }
+
+  function phaseOf(i) {
+    if (i < 20) return 'opening';
+    const board = new Chess(game.fens[i]).board().flat().filter(Boolean);
+    const queens = board.filter((p) => p.type === 'q').length;
+    const pieces = board.filter((p) => p.type !== 'p' && p.type !== 'k').length;
+    return queens === 0 || pieces <= 6 ? 'endgame' : 'middlegame';
   }
 
   function playFromHere() {

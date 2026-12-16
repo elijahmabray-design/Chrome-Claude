@@ -3,6 +3,7 @@ import { h, clear, toast, timeAgo, nav } from '../ui.js';
 import { settings, saveSettings } from '../store.js';
 import * as cc from '../chesscom.js';
 import { loadOpenings, identify, sanList } from '../openings.js';
+import { gamesReport } from '../localcoach.js';
 
 export const state = { profile: null, stats: null, games: [], loading: false, error: '' };
 
@@ -102,6 +103,7 @@ export function createHome() {
       `Here are my last ${games.length} chess.com games (newest first):\n${lines.join('\n')}\n\n` +
       `Look for patterns: which openings and colours are costing me points, how I tend to lose (time, resignation, checkmate), and give me a focused training plan for the next two weeks.`,
       { 'Student': settings.username, 'Rating': rating },
+      () => gamesReport(games),
     );
   }
 
@@ -128,7 +130,7 @@ export function createHome() {
 
   render();
   refresh();
-  return { root, refresh, render };
+  return { root, refresh, render, coachMe };
 }
 
 export function currentRating() {

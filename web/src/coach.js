@@ -2,7 +2,7 @@
 // or through your Iron Flag coach server (key stays on that machine).
 import Anthropic from '@anthropic-ai/sdk';
 import { settings } from './store.js';
-import { askGemini, describeGeminiError } from './gemini.js';
+import { askOllama } from './ollama.js';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -19,11 +19,14 @@ How to coach:
 
 export class CoachSetupError extends Error {}
 
-/** Which coach is active: 'gemini' (free) or 'claude'. */
+/** Which coach is active: 'builtin' (offline, default), 'ollama' (Iron Flag AI) or 'claude'. */
 export function provider() {
-  if (settings.provider === 'claude' || settings.provider === 'gemini') return settings.provider;
-  return settings.apiKey || settings.serverUrl ? 'claude' : 'gemini';
+  return ['builtin', 'ollama', 'claude'].includes(settings.provider) ? settings.provider : 'builtin';
 }
+
+const SMALL_MODEL_NOTE = `
+
+You run on a small model, so lean on the facts you are given: <context> may include a "Built-in analysis" section computed by Stockfish and verified pattern checks. Treat it as correct, explain it in friendly words, and do not invent other moves or evaluations.`;
 
 function client() {
   if (settings.serverUrl) {
@@ -47,16 +50,14 @@ function client() {
  * @returns {Promise<string>} the full reply text
  */
 export async function ask(messages, opts = {}) {
-  if (provider() === 'gemini') {
-    if (!settings.geminiKey) {
-      throw new CoachSetupError('Add your free Google Gemini key in Settings to use the coach (takes about a minute).');
-    }
+  if (provider() === 'ollama') {
+    if (!settings.ollamaUrl) throw new CoachSetupError('Add the Iron Flag address in Settings to use the Iron Flag AI coach.');
     try {
-      const { text } = await askGemini(settings.geminiKey, SYSTEM, messages, opts);
-      return text;
+      return await askOllama(settings.ollamaUrl, settings.ollamaModel || 'qwen3:4b', SYSTEM + SMALL_MODEL_NOTE, messages, opts);
     } catch (e) {
-      if (opts.signal?.aborted) throw new Error('Stopped.');
-      throw new Error(describeGeminiError(e));
+      if (opts.signal?.aborted || e.name === 'AbortError') throw new Error('Stopped.');
+      if (e instanceof TypeError) throw new Error(`Can't reach Iron Flag at ${settings.ollamaUrl}. Is it on, is Ollama running, and is your phone on the same network (or Tailscale)?`);
+      throw e;
     }
   }
   return askClaude(messages, opts);

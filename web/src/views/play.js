@@ -6,6 +6,7 @@ import { engine, winPct, classify, formatEval } from '../engine.js';
 import { load, save, settings } from '../store.js';
 import { currentRating } from './home.js';
 import { uciToSan, pvToSan } from './review.js';
+import { explainMove as localExplain, positionReport } from '../localcoach.js';
 
 export function createPlay() {
   const root = h('div', { class: 'view play' });
@@ -189,7 +190,7 @@ export function createPlay() {
       Rating: currentRating(), 'I play': color, 'Position before my move (FEN)': fenBefore, 'Eval before': formatEval(before),
       'Engine best': uciToSan(fenBefore, before.best), 'Engine best line': pvToSan(fenBefore, (before.pv || []).slice(0, 8)),
       'Eval after my move': formatEval(after), 'Engine reply line': pvToSan(c.fen(), (after.pv || []).slice(0, 8)),
-    });
+    }, () => localExplain({ fenBefore, uci: mv.from + mv.to + (mv.promotion || ''), before, after, cls }).md);
   }
 
   async function maybeEngineMove() {
@@ -236,12 +237,14 @@ export function createPlay() {
     }
   }
 
-  function askPosition() {
+  async function askPosition() {
+    const fen = c.fen();
+    const ev = lastEval || (over ? null : await evalCurrent());
     nav.views.coach.send('What is going on in this position? What should my plan be, and what should I be careful about?', {
       Rating: currentRating(), 'I play': color, FEN: c.fen(), 'Moves so far': c.pgn(),
       Eval: lastEval ? formatEval(lastEval) : undefined,
       'Engine best line': lastEval && lastEval.pv ? pvToSan(c.fen(), lastEval.pv.slice(0, 8)) : undefined,
-    });
+    }, () => positionReport(fen, ev, color === 'white' ? 'w' : 'b'));
   }
 
   function review() {
