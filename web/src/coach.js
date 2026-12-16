@@ -2,6 +2,7 @@
 // or through your Iron Flag coach server (key stays on that machine).
 import Anthropic from '@anthropic-ai/sdk';
 import { settings } from './store.js';
+import { askGemini, describeGeminiError } from './gemini.js';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -17,6 +18,12 @@ How to coach:
 - End with one concrete thing to practise when it fits.`;
 
 export class CoachSetupError extends Error {}
+
+/** Which coach is active: 'gemini' (free) or 'claude'. */
+export function provider() {
+  if (settings.provider === 'claude' || settings.provider === 'gemini') return settings.provider;
+  return settings.apiKey || settings.serverUrl ? 'claude' : 'gemini';
+}
 
 function client() {
   if (settings.serverUrl) {
@@ -39,7 +46,23 @@ function client() {
  * @param {{onText?: (delta:string, snapshot:string)=>void, signal?: AbortSignal, effort?: string}} opts
  * @returns {Promise<string>} the full reply text
  */
-export async function ask(messages, { onText, signal, effort = 'medium' } = {}) {
+export async function ask(messages, opts = {}) {
+  if (provider() === 'gemini') {
+    if (!settings.geminiKey) {
+      throw new CoachSetupError('Add your free Google Gemini key in Settings to use the coach (takes about a minute).');
+    }
+    try {
+      const { text } = await askGemini(settings.geminiKey, SYSTEM, messages, opts);
+      return text;
+    } catch (e) {
+      if (opts.signal?.aborted) throw new Error('Stopped.');
+      throw new Error(describeGeminiError(e));
+    }
+  }
+  return askClaude(messages, opts);
+}
+
+async function askClaude(messages, { onText, signal, effort = 'medium' } = {}) {
   const c = client();
   try {
     const stream = c.beta.messages.stream(
@@ -64,6 +87,7 @@ export async function ask(messages, { onText, signal, effort = 'medium' } = {}) 
       .map((b) => b.text)
       .join('');
   } catch (err) {
+    if (err instanceof CoachSetupError) throw err;
     throw new Error(describeError(err));
   }
 }

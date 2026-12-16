@@ -4,6 +4,8 @@ const KEY = 'coach.settings.v1';
 export const settings = Object.assign(
   {
     username: '',
+    provider: '', // 'gemini' (free) | 'claude'; empty = pick automatically
+    geminiKey: '',
     apiKey: '',
     serverUrl: '', // optional: Iron Flag coach server, e.g. http://ironflag:8787
     serverToken: '',

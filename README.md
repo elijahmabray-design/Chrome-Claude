@@ -20,17 +20,19 @@ Download `ChessCoach.apk` to your phone and open it. Android will ask you to all
 
 ### Setting up the coach
 
-Open ⚙ Settings and pick one of these:
+Open ⚙ Settings → AI coach and pick one:
 
-1. **Claude API key on the phone.** Paste a key from console.anthropic.com. It's stored only in the app's local storage.
-2. **Iron Flag coach server.** The key stays on Iron Flag:
+1. **Free: Google Gemini (default).** Tap "Get my free key", sign in with your Google account, press *Create API key*, and paste the key in. No card is needed. The free tier has a daily limit, and the app picks among the free Gemini models your key can use, moving to the next one when a model's quota runs out.
+2. **Claude (paid, no daily limit)** works either way:
+   - **API key on the phone:** paste a key from console.anthropic.com. It's stored only in the app's local storage.
+   - **Iron Flag coach server:** the key stays on Iron Flag.
    ```bash
    # on Iron Flag (Node 18+, no npm install needed)
    ANTHROPIC_API_KEY=sk-ant-... COACH_TOKEN=$(openssl rand -hex 24) node ironflag/coach-server.mjs
    ```
-   In the app, set the server URL (e.g. `http://ironflag:8787`, or Iron Flag's Tailscale name or IP) and the same `COACH_TOKEN`. The phone must be able to reach Iron Flag (same Wi-Fi, or Tailscale when you're out). `ironflag/chess-coach.service` runs the server under systemd.
+   In the app, set the server URL (e.g. `http://ironflag:8787`) and the same `COACH_TOKEN`. The phone must be able to reach Iron Flag (same Wi-Fi, or Tailscale). `ironflag/chess-coach.service` runs the server under systemd.
 
-The coach uses `claude-opus-5-5` with streaming. Stockfish always runs on the phone, so the engine features work without the coach.
+With Claude, the coach uses `claude-opus-5-5` with streaming. Stockfish always runs on the phone, so the engine features work without the coach.
 
 ### Build it yourself
 

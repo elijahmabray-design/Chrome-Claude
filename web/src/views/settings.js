@@ -1,7 +1,7 @@
 // Settings: chess.com account, coach connection (direct key or Iron Flag server), engine depth.
 import { h, clear, toast, nav } from '../ui.js';
 import { settings, saveSettings } from '../store.js';
-import { ask } from '../coach.js';
+import { ask, provider } from '../coach.js';
 
 export function createSettings() {
   const root = h('div', { class: 'view settings' });
@@ -24,11 +24,20 @@ export function createSettings() {
         h('button', { onclick: () => { saveSettings(); nav.views.home.refresh(true); nav.go('home'); } }, 'Reload my games'),
       ),
       h('div', { class: 'card' },
-        h('h3', {}, 'AI coach (Claude)'),
-        h('p', { class: 'muted' }, 'Option A: paste a Claude API key from console.anthropic.com — it is stored only on this phone. Option B: run the coach server on Iron Flag and point the app at it, so the key never lives on your phone.'),
-        field('Claude API key', 'apiKey', { type: 'password', placeholder: 'sk-ant-…' }),
-        field('Iron Flag coach server (optional)', 'serverUrl', { type: 'url', placeholder: 'http://ironflag:8787' }, 'If set, this is used instead of the API key above.'),
-        field('Iron Flag access token', 'serverToken', { type: 'password' }),
+        h('h3', {}, 'AI coach'),
+        h('div', { class: 'seg' }, [['gemini', 'Free (Google Gemini)'], ['claude', 'Claude (paid)']].map(([k, label]) =>
+          h('button', { class: provider() === k ? 'on' : '', onclick: () => { settings.provider = k; saveSettings(); render(); } }, label))),
+        provider() === 'gemini' ? [
+          h('p', { class: 'muted' }, 'Free with your Google account, no card needed. Tap the button below, sign in, press "Create API key", copy it, and paste it here.'),
+          h('a', { class: 'btnlink', href: 'https://aistudio.google.com/apikey' }, '🔑 Get my free key (opens Google AI Studio)'),
+          field('Gemini API key', 'geminiKey', { type: 'password', placeholder: 'AIza…' }),
+          h('small', { class: 'muted' }, 'The free tier has a daily limit; the app switches between Google’s free models automatically. Google may use free-tier prompts to improve its products.'),
+        ] : [
+          h('p', { class: 'muted' }, 'Option A: paste a Claude API key from console.anthropic.com — stored only on this phone. Option B: run the coach server on Iron Flag so the key never lives on your phone.'),
+          field('Claude API key', 'apiKey', { type: 'password', placeholder: 'sk-ant-…' }),
+          field('Iron Flag coach server (optional)', 'serverUrl', { type: 'url', placeholder: 'http://ironflag:8787' }, 'If set, this is used instead of the API key above.'),
+          field('Iron Flag access token', 'serverToken', { type: 'password' }),
+        ],
         h('button', { onclick: test }, 'Test coach connection'),
       ),
       h('div', { class: 'card' },

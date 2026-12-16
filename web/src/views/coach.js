@@ -33,7 +33,7 @@ export function createCoach() {
       log.appendChild(h('div', { class: 'card' },
         h('h2', {}, '🎓 Your coach'),
         h('p', { class: 'muted' }, 'Ask anything, or use the 🎓 buttons on Review, Openings and Play — the coach gets the position and Stockfish analysis automatically.'),
-        !settings.apiKey && !settings.serverUrl ? h('p', { class: 'error' }, 'Set up the coach in ⚙ Settings first (Claude API key or Iron Flag server).') : null,
+        !settings.geminiKey && !settings.apiKey && !settings.serverUrl ? h('p', {}, h('span', { class: 'error' }, 'One-time setup: '), 'add your free Google Gemini key in ', h('button', { class: 'link', onclick: () => nav.go('settings') }, '⚙ Settings'), ' (about a minute).') : null,
         h('div', { class: 'quick' }, quick.map((q) => h('button', { class: 'chip', onclick: () => send(q) }, q))),
       ));
     }
