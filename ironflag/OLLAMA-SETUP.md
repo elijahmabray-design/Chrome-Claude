@@ -15,6 +15,13 @@ Copy `setup-ironflag.ps1` to Iron Flag, right-click it and choose **Run with Pow
 
 The steps below are the manual way to do the same thing.
 
+## Using it outside the house, securely
+
+Never forward port 19144 on your router: Ollama has no password and the traffic isn't encrypted. Use a private VPN instead, so Iron Flag is never exposed to the internet:
+
+- **Tailscale** (easiest): install it on Iron Flag and on your phone, sign in to the same account on both, and use Iron Flag's `100.x.x.x` address in the app. The setup script's firewall rule already allows only your home network and Tailscale, so nothing else can connect. It needs an account that you create yourself. I couldn't confirm Tailscale's minimum age, so read its terms first: https://tailscale.com/legal/terms
+- **WireGuard** (no account at all): you run the VPN server on Iron Flag and forward one UDP port on your router. It's more work, and I can walk you through it.
+
 ## 1. Install Ollama
 
 - **Windows:** download the installer from https://ollama.com/download and run it.

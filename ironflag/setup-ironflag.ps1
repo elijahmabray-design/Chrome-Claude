@@ -60,14 +60,26 @@ try {
   # --- 4. Firewall: home network only ---
   Step "4/5 Opening port $Port on the firewall (private/home networks only)"
   Get-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-  New-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private, Domain | Out-Null
-  Done "firewall rule added"
+  New-NetFirewallRule -DisplayName 'Chess Coach AI (Ollama)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any -RemoteAddress 'LocalSubnet', '100.64.0.0/10' | Out-Null
+  Done "firewall rule added: only your home network and Tailscale (100.64.x.x) can connect"
   $public = Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public'
   foreach ($p in $public) {
     Write-Host "   Your network '$($p.Name)' is set to Public, so the phone will be blocked." -ForegroundColor Yellow
     $a = Read-Host "   Is '$($p.Name)' your home network? Set it to Private? (y/n)"
     if ($a -match '^y') { Set-NetConnectionProfile -InterfaceIndex $p.InterfaceIndex -NetworkCategory Private; Done "set to Private" }
   }
+
+  # --- Optional: Tailscale (private encrypted link so the phone works away from home) ---
+  Step "Tailscale (private link for use outside the house)"
+  $ts = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+  if (-not (Test-Path $ts)) {
+    $a = Read-Host "   Install Tailscale so the phone can reach Iron Flag away from home? It needs a free account you create yourself. (y/n)"
+    if ($a -match '^y') {
+      if (Get-Command winget -ErrorAction SilentlyContinue) { winget install --id Tailscale.Tailscale -e --accept-package-agreements --accept-source-agreements }
+      else { Start-Process 'https://tailscale.com/download/windows' }
+    }
+  }
+  if (Test-Path $ts) { Done "Tailscale installed. Open it from the tray, sign in, then run: tailscale ip -4" }
 
   # --- 5. Test + show address ---
   Step "5/5 Testing the coach"
@@ -83,6 +95,7 @@ try {
   foreach ($ip in $ips) { Write-Host "     ${ip}:$Port" -ForegroundColor White }
   Write-Host " Model: $Model     then tap 'Check Iron Flag'" -ForegroundColor Green
   Write-Host " (If several addresses are listed, use the one starting 192.168. or 10.)" -ForegroundColor Green
+  Write-Host " Away from home: use the Tailscale address (100.x.x.x):$Port instead." -ForegroundColor Green
   Write-Host "=================================================================" -ForegroundColor Green
 }
 catch {
